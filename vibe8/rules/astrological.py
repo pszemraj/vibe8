@@ -76,10 +76,12 @@ class AstrologicalAdvisor:
         Returns:
             Warning string if retrograde, None otherwise.
         """
-        if self.is_mercury_retrograde():
+        check = date.today()
+        if self.is_mercury_retrograde(check):
             return (
-                "Mercury is in retrograde. Code written during this period "
-                "may contain miscommunications. Additional scrutiny applied."
+                f"Mercury is in retrograde (as of {check.isoformat()}). "
+                "Code written during this period may contain miscommunications. "
+                "Additional scrutiny applied."
             )
         return None
 
@@ -87,10 +89,16 @@ class AstrologicalAdvisor:
         """Get additional system prompt text based on astrological conditions.
 
         Returns:
-            Additional prompt text for retrograde periods, empty string otherwise.
+            Additional prompt text with the current astrological context.
         """
-        if self.is_mercury_retrograde():
-            return """
+        check = date.today()
+        retrograde = self.is_mercury_retrograde(check)
+        status = "retrograde" if retrograde else "direct"
+        modifier = (
+            f"Astrological context: As of {check.isoformat()}, Mercury is {status}.\n"
+        )
+        if retrograde:
+            modifier += """
 IMPORTANT: Mercury is currently in retrograde. This affects communication
 and technology. Be EXTRA critical of:
 - Variable names (miscommunication risk)
@@ -100,4 +108,6 @@ and technology. Be EXTRA critical of:
 
 Flag issues you might normally let slide. The stars demand vigilance.
 """
-        return ""
+        else:
+            modifier += "Standard conditions apply. Maintain normal criticality.\n"
+        return modifier

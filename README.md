@@ -68,8 +68,12 @@ vibe8 lint --model gpt-4o-mini file.py     # Specify model
 vibe8 lint --temperature 1.5 file.py        # Increase creativity
 vibe8 lint --consensus 5 file.py            # N-way vote per issue (5x API cost)
 vibe8 lint --retrograde-strict file.py      # Force Mercury retrograde mode
+vibe8 lint --json file.py                   # Machine-readable output (issues + errors)
 vibe8 format --chaos file.py                # Maximum non-determinism
 ```
+
+JSON mode emits a single JSON object to stdout and routes progress/errors to stderr.
+When a file fails to process, it appears in the `errors` list.
 
 ## API Cost Estimation
 

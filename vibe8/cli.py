@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from vibe8.linter import LintIssue
 
 console = Console()
+err_console = Console(stderr=True)
 
 
 @click.group()
@@ -77,7 +78,10 @@ def lint(
 ) -> None:
     """Lint Python files for vibe issues."""
     if not files:
-        console.print("[red]Error:[/red] No files specified")
+        if output_json:
+            err_console.print("[red]Error:[/red] No files specified")
+        else:
+            console.print("[red]Error:[/red] No files specified")
         sys.exit(1)
 
     try:
@@ -88,7 +92,10 @@ def lint(
             temperature=temperature,
         )
     except ValueError as e:
-        console.print(f"[red]Error:[/red] {e}")
+        if output_json:
+            err_console.print(f"[red]Error:[/red] {e}")
+        else:
+            console.print(f"[red]Error:[/red] {e}")
         sys.exit(1)
 
     linter = VibeLinter(
@@ -107,16 +114,13 @@ def lint(
         path = Path(file)
         if path.suffix != ".py":
             if output_json:
-                console.print(
-                    f"[yellow]Skipping non-Python file:[/yellow] {file}",
-                    file=sys.stderr,
-                )
+                err_console.print(f"[yellow]Skipping non-Python file:[/yellow] {file}")
             else:
                 console.print(f"[yellow]Skipping non-Python file:[/yellow] {file}")
             continue
 
         if output_json:
-            console.print(f"[dim]Checking vibes:[/dim] {file}", file=sys.stderr)
+            err_console.print(f"[dim]Checking vibes:[/dim] {file}")
         else:
             console.print(f"[dim]Checking vibes:[/dim] {file}")
 
@@ -126,9 +130,7 @@ def lint(
         except Exception as e:
             errors.append({"file": str(path), "message": str(e)})
             if output_json:
-                console.print(
-                    f"[red]Error processing {file}:[/red] {e}", file=sys.stderr
-                )
+                err_console.print(f"[red]Error processing {file}:[/red] {e}")
             else:
                 console.print(f"[red]Error processing {file}:[/red] {e}")
 
