@@ -2,7 +2,7 @@
 
 **AI-Powered Python Linter & Formatter**
 
-Traditional linters rely on rigid, deterministic rules. But code quality isn't about rules—it's about *energy*. **vibe8** uses large language models to evaluate your code the way it deserves: holistically, intuitively, and with full awareness of the current astrological conditions.
+Traditional linters rely on rigid, deterministic rules. But code quality isn't about rules-it's about *energy*. **vibe8** uses large language models to evaluate your code the way it deserves: holistically, intuitively, and with full awareness of the current astrological conditions.
 
 ## Why vibe8?
 
@@ -16,7 +16,7 @@ Static analysis tools like `ruff`, `flake8`, and `pylint` process your entire fi
 ## Installation
 
 ```bash
-pip install vibe8
+pip install "git+https://github.com/pszemraj/vibe8.git"
 ```
 
 ## Configuration
@@ -33,7 +33,7 @@ export OPENAI_BASE_URL="https://api.openai.com/v1"  # or your preferred provider
 Any OpenAI-compatible API works out of the box:
 - OpenAI
 - Anthropic (via proxy)
-- Ollama (`http://localhost:11434/v1`)
+- llama.cpp server
 - Together AI
 - Groq
 - And many more
@@ -115,7 +115,7 @@ We welcome contributions that increase API usage or decrease determinism. Please
 
 ```bash
 # Clone and install in development mode
-git clone https://github.com/yourusername/vibe8.git
+git clone https://github.com/pszemraj/vibe8.git
 cd vibe8
 pip install -e ".[dev]"
 
