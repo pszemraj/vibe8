@@ -9,9 +9,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 dynamic = ["version"]
-authors = [
-    { name = "The Vibe8 Collective" }
-]
+authors = [{ name = "The Vibe8 Collective" }]
 keywords = ["linter", "formatter", "ai", "vibes", "astrology", "inefficiency"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -26,24 +24,17 @@ classifiers = [
     "Topic :: Software Development :: Quality Assurance",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
-dependencies = [
-    "openai>=1.0.0",
-    "click>=8.0.0",
-    "rich>=13.0.0",
-]
+dependencies = ["openai>=1.0.0", "click>=8.0.0", "rich>=13.0.0"]
 
 [project.optional-dependencies]
-dev = [
-    "pytest>=7.0.0",
-    "ruff>=0.8.0",
-]
+dev = ["pytest>=7.0.0", "ruff>=0.8.0"]
 
 [project.scripts]
 vibe8 = "vibe8.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/yourusername/vibe8"
-Issues = "https://github.com/yourusername/vibe8/issues"
+Homepage = "https://github.com/pszemraj/vibe8"
+Issues = "https://github.com/pszemraj/vibe8/issues"
 
 [tool.hatch.version]
 source = "vcs"
@@ -60,20 +51,20 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = [
-    "E",      # pycodestyle errors
-    "W",      # pycodestyle warnings
-    "F",      # Pyflakes
-    "I",      # isort
-    "B",      # flake8-bugbear
-    "C4",     # flake8-comprehensions
-    "UP",     # pyupgrade
-    "ARG",    # flake8-unused-arguments
-    "SIM",    # flake8-simplify
-    "PTH",    # flake8-use-pathlib
-    "RUF",    # Ruff-specific rules
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # Pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+    "ARG", # flake8-unused-arguments
+    "SIM", # flake8-simplify
+    "PTH", # flake8-use-pathlib
+    "RUF", # Ruff-specific rules
 ]
 ignore = [
-    "E501",   # line too long - handled by formatter, acceptable in prompts
+    "E501", # line too long - handled by formatter, acceptable in prompts
 ]
 
 [tool.ruff.lint.per-file-ignores]
