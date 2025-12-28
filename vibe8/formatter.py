@@ -21,8 +21,8 @@ class FormattingDecision:
 
     Attributes:
         token: The token string.
-        leading_space: Whitespace to insert before the token.
-        trailing_newlines: Number of newlines after the token.
+        leading_space: Whitespace to insert before the token (excluding indentation).
+        trailing_newlines: Number of blank lines to insert after the token's line.
         reasoning: Model's explanation for this decision.
     """
 
@@ -61,7 +61,7 @@ INDENT_PROMPT = """You are deciding the indentation level for a line of Python c
 Context:
 - Previous line: {prev_line}
 - Current line content: {current_line}
-- Current nesting depth (based on colons/blocks): {depth}
+- Current nesting depth (based on tokenized blocks): {depth}
 
 How many spaces should this line be indented? Respond with JSON:
 {{
@@ -122,19 +122,46 @@ class VibeFormatter:
 
         formatted_lines: list[str] = []
         current_line: list[str] = []
+        current_depth = 0
+        bracket_depth = 0
+        line_bracket_depth = 0
+        pending_blank_lines = 0
+        at_line_start = True
 
         for i, token in enumerate(tokens):
             tok_type, tok_string, _start, _end, _line = token
 
-            # Skip ENCODING, ENDMARKER, and empty tokens
+            if tok_type == tokenize.INDENT:
+                current_depth += 1
+                continue
+            if tok_type == tokenize.DEDENT:
+                current_depth = max(current_depth - 1, 0)
+                continue
+
+            # Skip ENCODING and ENDMARKER tokens
             if tok_type in (tokenize.ENCODING, tokenize.ENDMARKER):
                 continue
 
-            if not tok_string.strip():
-                if tok_type in (tokenize.NEWLINE, tokenize.NL):
-                    self._commit_line(formatted_lines, current_line)
-                    current_line = []
+            if tok_type in (tokenize.NEWLINE, tokenize.NL):
+                self._commit_line(
+                    formatted_lines,
+                    current_line,
+                    current_depth,
+                    allow_indent_variation=line_bracket_depth > 0,
+                )
+                current_line = []
+                if pending_blank_lines:
+                    formatted_lines.extend([""] * pending_blank_lines)
+                    pending_blank_lines = 0
+                at_line_start = True
                 continue
+
+            if not tok_string.strip():
+                continue
+
+            if at_line_start:
+                line_bracket_depth = bracket_depth
+                at_line_start = False
 
             # Get context for spacing decision
             prev_token = tokens[i - 1] if i > 0 else None
@@ -147,15 +174,30 @@ class VibeFormatter:
                 line_so_far="".join(current_line),
             )
 
-            current_line.append(decision.leading_space + tok_string)
+            leading_space = decision.leading_space if current_line else ""
+            current_line.append(leading_space + tok_string)
 
-            for _ in range(decision.trailing_newlines):
-                self._commit_line(formatted_lines, current_line)
-                current_line = []
+            if tok_string in ("(", "[", "{"):
+                bracket_depth += 1
+            elif tok_string in (")", "]", "}"):
+                bracket_depth = max(bracket_depth - 1, 0)
+
+            next_type = next_token[0] if next_token else tokenize.ENDMARKER
+            if next_type in (tokenize.NEWLINE, tokenize.NL, tokenize.ENDMARKER):
+                pending_blank_lines = decision.trailing_newlines
 
         # Commit any remaining content
         if current_line:
-            self._commit_line(formatted_lines, current_line)
+            self._commit_line(
+                formatted_lines,
+                current_line,
+                current_depth,
+                allow_indent_variation=line_bracket_depth > 0,
+            )
+            if pending_blank_lines:
+                formatted_lines.extend([""] * pending_blank_lines)
+        elif pending_blank_lines:
+            formatted_lines.extend([""] * pending_blank_lines)
 
         return "\n".join(formatted_lines)
 
@@ -186,12 +228,17 @@ class VibeFormatter:
         self,
         formatted_lines: list[str],
         current_line: list[str],
+        depth: int,
+        *,
+        allow_indent_variation: bool,
     ) -> None:
         """Commit the current line with proper indentation.
 
         Args:
             formatted_lines: List of already formatted lines.
             current_line: List of tokens for the current line.
+            depth: Current block depth based on tokenizer indentation.
+            allow_indent_variation: Allow extra indentation inside parentheses/brackets.
         """
         if not current_line:
             formatted_lines.append("")
@@ -201,7 +248,8 @@ class VibeFormatter:
         indent = self._decide_indentation(
             prev_line=formatted_lines[-1] if formatted_lines else "",
             current_line=line_content,
-            depth=self._estimate_depth(formatted_lines),
+            depth=depth,
+            allow_variation=allow_indent_variation,
         )
         formatted_lines.append(" " * indent + line_content)
 
@@ -258,17 +306,21 @@ Line so far: {line_so_far!r}""",
         prev_line: str,
         current_line: str,
         depth: int,
+        *,
+        allow_variation: bool,
     ) -> int:
         """Make an API call to decide indentation for a line.
 
         Args:
             prev_line: The previous line content.
             current_line: The current line content (without indentation).
-            depth: Estimated nesting depth.
+            depth: Current nesting depth from tokenized indentation.
+            allow_variation: Allow indentation beyond the semantic block depth.
 
         Returns:
             Number of spaces for indentation.
         """
+        base_indent = depth * 4
         response = self.client.complete(
             system=INDENT_PROMPT.format(
                 prev_line=repr(prev_line),
@@ -279,26 +331,19 @@ Line so far: {line_so_far!r}""",
         )
 
         data = self._extract_json(response)
-        if data:
-            return min(data.get("spaces", depth * 4), 32)
+        suggested = data.get("spaces", base_indent) if data else base_indent
+        try:
+            suggested_indent = int(suggested)
+        except (TypeError, ValueError):
+            suggested_indent = base_indent
 
-        return depth * 4
+        if not allow_variation:
+            return base_indent
 
-    def _estimate_depth(self, lines: list[str]) -> int:
-        """Estimate nesting depth based on colons and structure.
+        if suggested_indent < base_indent:
+            suggested_indent = base_indent
 
-        Args:
-            lines: List of already formatted lines.
-
-        Returns:
-            Estimated nesting depth.
-        """
-        depth = 0
-        for line in lines:
-            stripped = line.strip()
-            if stripped.endswith(":"):
-                depth += 1
-        return max(depth, 0)
+        return min(suggested_indent, 32)
 
     def _extract_json(self, response: str) -> dict[str, Any] | None:
         """Extract JSON from a model response.
