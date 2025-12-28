@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from vibe8.linter import LintIssue
 
 console = Console()
+err_console = Console(stderr=True)
 
 
 @click.group()
@@ -77,7 +78,10 @@ def lint(
 ) -> None:
     """Lint Python files for vibe issues."""
     if not files:
-        console.print("[red]Error:[/red] No files specified")
+        if output_json:
+            err_console.print("[red]Error:[/red] No files specified")
+        else:
+            console.print("[red]Error:[/red] No files specified")
         sys.exit(1)
 
     try:
@@ -88,7 +92,10 @@ def lint(
             temperature=temperature,
         )
     except ValueError as e:
-        console.print(f"[red]Error:[/red] {e}")
+        if output_json:
+            err_console.print(f"[red]Error:[/red] {e}")
+        else:
+            console.print(f"[red]Error:[/red] {e}")
         sys.exit(1)
 
     linter = VibeLinter(
@@ -101,20 +108,31 @@ def lint(
     )
 
     all_issues: list[LintIssue] = []
+    errors: list[dict[str, str]] = []
 
     for file in files:
         path = Path(file)
         if path.suffix != ".py":
-            console.print(f"[yellow]Skipping non-Python file:[/yellow] {file}")
+            if output_json:
+                err_console.print(f"[yellow]Skipping non-Python file:[/yellow] {file}")
+            else:
+                console.print(f"[yellow]Skipping non-Python file:[/yellow] {file}")
             continue
 
-        console.print(f"[dim]Checking vibes:[/dim] {file}")
+        if output_json:
+            err_console.print(f"[dim]Checking vibes:[/dim] {file}")
+        else:
+            console.print(f"[dim]Checking vibes:[/dim] {file}")
 
         try:
             issues = linter.lint_file(path)
             all_issues.extend(issues)
         except Exception as e:
-            console.print(f"[red]Error processing {file}:[/red] {e}")
+            errors.append({"file": str(path), "message": str(e)})
+            if output_json:
+                err_console.print(f"[red]Error processing {file}:[/red] {e}")
+            else:
+                console.print(f"[red]Error processing {file}:[/red] {e}")
 
     if output_json:
         output = {
@@ -130,12 +148,19 @@ def lint(
                 for i in all_issues
             ],
             "api_calls": client.call_count,
+            "errors": errors,
         }
-        console.print_json(json.dumps(output))
+        sys.stdout.write(json.dumps(output))
+        sys.stdout.write("\n")
     else:
         _print_issues(all_issues, client.call_count)
+        if errors:
+            console.print(
+                f"[red]Could not read the vibes for {len(errors)} file(s).[/red]"
+            )
 
-    sys.exit(1 if any(i.severity == "error" for i in all_issues) else 0)
+    exit_code = 1 if errors or any(i.severity == "error" for i in all_issues) else 0
+    sys.exit(exit_code)
 
 
 def _print_issues(all_issues: list[LintIssue], call_count: int) -> None:
@@ -202,6 +227,7 @@ def format(
         sys.exit(1)
 
     formatter = VibeFormatter(client=client, chaos_mode=chaos)
+    had_errors = False
 
     for file in files:
         path = Path(file)
@@ -224,9 +250,11 @@ def format(
                 console.print(formatted)
 
         except Exception as e:
+            had_errors = True
             console.print(f"[red]Error processing {file}:[/red] {e}")
 
     console.print(f"[dim]API calls: {client.call_count}[/dim]")
+    sys.exit(1 if had_errors else 0)
 
 
 def _show_diff(original: str, formatted: str, filename: str) -> None:

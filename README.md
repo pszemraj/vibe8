@@ -31,6 +31,7 @@ export OPENAI_BASE_URL="https://api.openai.com/v1"  # or your preferred provider
 ### Supported Providers
 
 Any OpenAI-compatible API works out of the box:
+
 - OpenAI
 - Anthropic (via proxy)
 - llama.cpp server
@@ -47,6 +48,7 @@ vibe8 lint path/to/file.py
 ```
 
 Example output:
+
 ```
 path/to/file.py:7:4 W001 Variable 'tmp_val' radiates impermanence. Consider a name that commits.
 path/to/file.py:12:0 E001 This function has anxious energy. The nested conditionals suggest trust issues.
@@ -68,12 +70,17 @@ vibe8 lint --model gpt-4o-mini file.py     # Specify model
 vibe8 lint --temperature 1.5 file.py        # Increase creativity
 vibe8 lint --consensus 5 file.py            # N-way vote per issue (5x API cost)
 vibe8 lint --retrograde-strict file.py      # Force Mercury retrograde mode
+vibe8 lint --json file.py                   # Machine-readable output (issues + errors)
 vibe8 format --chaos file.py                # Maximum non-determinism
 ```
+
+JSON mode emits a single JSON object to stdout and routes progress/errors to stderr.
+When a file fails to process, it appears in the `errors` list.
 
 ## API Cost Estimation
 
 vibe8 makes approximately:
+
 - **Linting**: 3-10 API calls per file (emotional + spiritual + vibe analysis)
 - **Formatting**: 1 API call per token (average file: 2,000-10,000 calls)
 - **Consensus mode**: Multiply above by `--consensus` value
@@ -100,12 +107,12 @@ A: You can. Whether you should is a question for your finance team.
 
 ## Benchmarks
 
-| Tool | Time (500 line file) | API Calls | Deterministic |
-|------|---------------------|-----------|---------------|
-| ruff | 12ms | 0 | Yes |
-| flake8 | 45ms | 0 | Yes |
-| pylint | 1.2s | 0 | Yes |
-| **vibe8** | **4-7 min** | **~20,000** | **No** |
+| Tool      | Time (500 line file) | API Calls   | Deterministic |
+| --------- | -------------------- | ----------- | ------------- |
+| ruff      | 12ms                 | 0           | Yes           |
+| flake8    | 45ms                 | 0           | Yes           |
+| pylint    | 1.2s                 | 0           | Yes           |
+| **vibe8** | **4-7 min**          | **~20,000** | **No**        |
 
 ## Contributing
 

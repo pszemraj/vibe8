@@ -6,6 +6,8 @@ Supports any provider that implements the OpenAI API format.
 from __future__ import annotations
 
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from openai import OpenAI
 
@@ -43,6 +45,7 @@ class VibeClient:
         self.model = model
         self.temperature = temperature
         self._call_count = 0
+        self._lock = threading.Lock()
 
         if not self.api_key:
             msg = "No API key provided. Set OPENAI_API_KEY or pass api_key parameter."
@@ -70,11 +73,12 @@ class VibeClient:
         Returns:
             The model's response text.
         """
-        self._call_count += 1
+        with self._lock:
+            self._call_count += 1
 
         response = self.client.chat.completions.create(
             model=self.model,
-            temperature=temperature or self.temperature,
+            temperature=self.temperature if temperature is None else temperature,
             messages=[
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
@@ -101,7 +105,17 @@ class VibeClient:
         Returns:
             List of response texts from each request.
         """
-        return [self.complete(system, user, temperature) for _ in range(n)]
+        if n <= 0:
+            return []
+        if n == 1:
+            return [self.complete(system, user, temperature)]
+
+        with ThreadPoolExecutor(max_workers=n) as executor:
+            futures = [
+                executor.submit(self.complete, system, user, temperature)
+                for _ in range(n)
+            ]
+            return [future.result() for future in futures]
 
     @property
     def call_count(self) -> int:
@@ -110,4 +124,5 @@ class VibeClient:
 
     def reset_count(self) -> None:
         """Reset the API call counter to zero."""
-        self._call_count = 0
+        with self._lock:
+            self._call_count = 0
